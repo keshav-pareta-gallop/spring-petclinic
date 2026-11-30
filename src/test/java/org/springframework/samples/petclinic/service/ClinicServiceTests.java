@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.Optional;
@@ -40,6 +41,8 @@ import org.springframework.samples.petclinic.owner.Visit;
 import org.springframework.samples.petclinic.vet.Vet;
 import org.springframework.samples.petclinic.vet.VetRepository;
 import org.springframework.transaction.annotation.Transactional;
+
+import jakarta.persistence.EntityManager;
 
 /**
  * Integration test of the Service and the Repository layer.
@@ -83,6 +86,9 @@ class ClinicServiceTests {
 
 	@Autowired
 	protected VetRepository vets;
+
+	@Autowired
+	protected EntityManager entityManager;
 
 	private final Pageable pageable = Pageable.unpaged();
 
@@ -232,6 +238,72 @@ class ClinicServiceTests {
 		assertThat(pet7.getVisits()) //
 			.hasSize(found + 1) //
 			.allMatch(value -> value.getId() != null);
+	}
+
+	@Test
+	@Transactional
+	void shouldPersistVisitFeeAndPaid() {
+		Owner owner6 = this.owners.findById(6).orElseThrow();
+		Pet pet7 = owner6.getPet(7);
+		Visit visit = new Visit();
+		visit.setDescription("dental cleaning");
+		visit.setFee(new BigDecimal("12.50"));
+		visit.setPaid(true);
+
+		owner6.addVisit(pet7.getId(), visit);
+		this.owners.save(owner6);
+		this.entityManager.flush();
+		Integer visitId = savedVisitId(pet7, "dental cleaning");
+		this.entityManager.clear();
+
+		Visit reloaded = this.owners.findById(6).orElseThrow().getVisit(7, visitId);
+		assertThat(reloaded).isNotNull();
+		assertThat(reloaded.getFee()).isEqualByComparingTo("12.50");
+		assertThat(reloaded.isPaid()).isTrue();
+	}
+
+	@Test
+	@Transactional
+	void shouldPersistDefaultFeeAndUnpaidForNewVisit() {
+		Owner owner6 = this.owners.findById(6).orElseThrow();
+		Visit visit = new Visit();
+		visit.setDescription("checkup");
+
+		owner6.addVisit(7, visit);
+		this.owners.save(owner6);
+		this.entityManager.flush();
+		Integer visitId = savedVisitId(owner6.getPet(7), "checkup");
+		this.entityManager.clear();
+
+		Visit reloaded = this.owners.findById(6).orElseThrow().getVisit(7, visitId);
+		assertThat(reloaded.getFee()).isEqualByComparingTo("0.00");
+		assertThat(reloaded.isPaid()).isFalse();
+	}
+
+	private static Integer savedVisitId(Pet pet, String description) {
+		// save() merges the owner, so the persisted visit is a managed copy in the pet's
+		// visits rather than the instance that was added
+		return pet.getVisits()
+			.stream()
+			.filter(v -> description.equals(v.getDescription()))
+			.map(Visit::getId)
+			.findFirst()
+			.orElseThrow();
+	}
+
+	@Test
+	void shouldLoadSampleVisitFeesAndBalance() {
+		Owner owner6 = this.owners.findById(6).orElseThrow();
+
+		assertThat(owner6.getVisit(7, 1).getFee()).isEqualByComparingTo("45.00");
+		assertThat(owner6.getVisit(7, 1).isPaid()).isTrue();
+		assertThat(owner6.getVisit(8, 2).getFee()).isEqualByComparingTo("45.00");
+		assertThat(owner6.getVisit(8, 2).isPaid()).isFalse();
+		assertThat(owner6.getVisit(8, 3).getFee()).isEqualByComparingTo("250.00");
+		assertThat(owner6.getVisit(8, 3).isPaid()).isFalse();
+		assertThat(owner6.getVisit(7, 4).getFee()).isEqualByComparingTo("300.00");
+		assertThat(owner6.getVisit(7, 4).isPaid()).isTrue();
+		assertThat(owner6.getBalanceDue()).isEqualTo(new BigDecimal("295.00"));
 	}
 
 	@Test

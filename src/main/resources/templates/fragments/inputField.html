@@ -7,13 +7,18 @@
     <th:block th:fragment="input (label, name, type)">
       <div th:with="valid=${!#fields.hasErrors(name)}" th:class="${'form-group' + (valid ? '' : ' has-error')}"
         class="form-group">
-        <label th:for="${name}" class="col-sm-2 control-label" th:text="${label}">Label</label>
-        <div class="col-sm-10">
+        <label th:if="${type != 'checkbox'}" th:for="${name}" class="col-sm-2 control-label" th:text="${label}">Label</label>
+        <div th:class="${type == 'checkbox' ? 'col-sm-offset-2 col-sm-10' : 'col-sm-10'}" class="col-sm-10">
           <div th:switch="${type}">
             <input th:case="'text'" class="form-control" type="text" th:field="*{__${name}__}" />
             <input th:case="'date'" class="form-control" type="date" th:field="*{__${name}__}" th:min="${minVisitDate}" />
+            <input th:case="'number'" class="form-control" type="number" min="0" step="0.01" th:field="*{__${name}__}" />
+            <div th:case="'checkbox'" class="form-check">
+              <input class="form-check-input" type="checkbox" th:field="*{__${name}__}" />
+              <label class="form-check-label" th:for="${#ids.prev(name)}" th:text="${label}">Label</label>
+            </div>
           </div>
-          <span th:if="${valid}" class="fa fa-ok form-control-feedback" aria-hidden="true"></span>
+          <span th:if="${valid and type != 'checkbox'}" class="fa fa-ok form-control-feedback" aria-hidden="true"></span>
           <th:block th:if="${!valid}">
             <span class="fa fa-remove form-control-feedback" aria-hidden="true"></span>
             <span class="help-inline" th:errors="*{__${name}__}" th:text="#{error}">Error</span>

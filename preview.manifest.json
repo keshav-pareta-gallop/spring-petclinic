@@ -1,0 +1,24 @@
+{
+  "services": {
+    "backend": {
+      "cwd": ".",
+      "cmd": "sh",
+      "args": [
+        "-c",
+        "P=default; case \"$SPRING_DATASOURCE_URL\" in *postgresql*) P=postgres ;; *mysql*) P=mysql ;; esac; echo \"Starting petclinic with profile $P\"; exec ./mvnw -q spring-boot:run -Dspring-boot.run.profiles=$P -Dspring-boot.run.arguments=\"--server.port=8080 --spring.docker.compose.enabled=false\""
+      ],
+      "port": 8080,
+      "healthCheck": {
+        "path": "/actuator/health"
+      },
+      "timeoutSeconds": 300
+    }
+  },
+  "routes": [
+    {
+      "path": "/",
+      "service": "backend",
+      "stripPrefix": false
+    }
+  ]
+}

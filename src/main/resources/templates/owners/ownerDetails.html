@@ -31,6 +31,11 @@
       <th th:text="#{telephone}">Telephone</th>
       <td th:text="*{telephone}"></td>
     </tr>
+    <tr>
+      <th th:text="#{balanceDue}">Balance due</th>
+      <td><b id="balance-due" th:class="*{balanceDue.signum() > 0 ? 'text-danger' : 'text-muted'}"
+          th:text="*{#numbers.formatDecimal(balanceDue, 1, 2)}">0.00</b></td>
+    </tr>
   </table>
 
   <a th:href="@{__${owner.id}__/edit}" class="btn btn-primary" th:text="#{editOwner}">Edit
@@ -62,11 +67,24 @@
             <tr>
               <th th:text="#{visitDate}">Visit Date</th>
               <th th:text="#{description}">Description</th>
+              <th class="text-end" th:text="#{fee}">Fee</th>
+              <th th:text="#{status}">Status</th>
             </tr>
           </thead>
           <tr th:each="visit : ${pet.visits}">
             <td th:text="${#temporals.format(visit.date, 'yyyy-MM-dd')}"></td>
             <td th:text="${visit?.description}"></td>
+            <td class="text-end" th:text="${visit.fee != null ? #numbers.formatDecimal(visit.fee, 1, 2) : ''}"></td>
+            <td>
+              <span th:if="${visit.paid}" class="badge badge-paid" th:text="#{paid}">Paid</span>
+              <th:block th:unless="${visit.paid}">
+                <span class="text-muted visit-unpaid" th:text="#{unpaid}">Unpaid</span>
+                <form th:if="${visit.id != null}" class="d-inline mark-paid-form" method="post"
+                  th:action="@{/owners/{ownerId}/pets/{petId}/visits/{visitId}/pay(ownerId=${owner.id},petId=${pet.id},visitId=${visit.id})}">
+                  <button class="btn btn-sm btn-primary" type="submit" th:text="#{markPaid}">Mark paid</button>
+                </form>
+              </th:block>
+            </td>
           </tr>
           <tr>
             <td><a th:href="@{__${owner.id}__/pets/__${pet.id}__/edit}" th:text="#{editPet}">Edit Pet</a></td>

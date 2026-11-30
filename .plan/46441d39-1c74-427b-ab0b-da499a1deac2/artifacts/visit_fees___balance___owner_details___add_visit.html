@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>PetClinic - Visit fees</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+body{font-family:Montserrat,'Helvetica Neue',Arial,sans-serif;color:#34302D;background:#f1f1f1}
+.nav{background:#34302D;border-top:4px solid #6db33f}
+.nav a{color:#f1f1f1;padding:18px 16px;display:inline-block;font-size:14px;text-transform:uppercase}
+.nav a.active,.nav a:hover{background:#6db33f}
+.btn{background:#34302D;color:#fff;border:2px solid #6db33f;padding:6px 14px;border-radius:0;font-size:14px}
+.btn:hover{background:#6db33f}
+.btn-sm{padding:2px 8px;font-size:12px}
+table.striped tr:nth-child(even){background:#f9f9f9}
+th{text-align:left}
+.badge-paid{background:#6db33f;color:#fff;padding:2px 8px;font-size:12px}
+.unpaid{color:#838789;font-size:12px;margin-right:6px}
+.tabbtn{padding:8px 14px;border:1px solid #34302D;background:#fff}
+.tabbtn.on{background:#34302D;color:#fff}
+.has-error input{border-color:#a94442}
+.help{color:#a94442;font-size:13px}
+</style></head>
+<body>
+<div class="nav px-6"><span class="text-white font-bold mr-6">🐾 PetClinic</span><a href="#">Home</a><a href="#" class="active">Find Owners</a><a href="#">Veterinarians</a></div>
+<div class="max-w-5xl mx-auto bg-white p-8 mt-4">
+<div class="mb-6 flex gap-2"><button class="tabbtn on" data-t="details">Owner details</button><button class="tabbtn" data-t="form">Add visit form</button></div>
+
+<section id="details">
+<h2 class="text-2xl mb-3">Owner Information</h2>
+<div id="flash" class="hidden mb-3 p-3 bg-green-100 border border-green-400 text-green-800">Visit marked as paid</div>
+<table class="w-full striped mb-4">
+<tr><th class="p-2 w-48">Name</th><td class="p-2"><b>Jean Coleman</b></td></tr>
+<tr><th class="p-2">Address</th><td class="p-2">105 N. Lake St.</td></tr>
+<tr><th class="p-2">City</th><td class="p-2">Monona</td></tr>
+<tr><th class="p-2">Telephone</th><td class="p-2">6085552654</td></tr>
+<tr><th class="p-2">Balance due</th><td class="p-2"><b id="balance" class="text-red-700">$295.00</b></td></tr>
+</table>
+<button class="btn">Edit Owner</button> <button class="btn">Add New Pet</button>
+<h2 class="text-2xl mt-10 mb-3">Pets and Visits</h2>
+<table class="w-full striped" id="pets"></table>
+</section>
+
+<section id="form" class="hidden">
+<h2 class="text-2xl mb-3">New Visit</h2>
+<b>Pet</b>
+<table class="w-full striped mb-6"><tr><th class="p-2">Name</th><th class="p-2">Birth Date</th><th class="p-2">Type</th><th class="p-2">Owner</th></tr>
+<tr><td class="p-2">Samantha</td><td class="p-2">2012-09-04</td><td class="p-2">cat</td><td class="p-2">Jean Coleman</td></tr></table>
+<form id="vf" class="space-y-3" novalidate>
+<div class="grid grid-cols-6 items-center gap-3"><label class="col-span-1 text-right font-bold">Date</label><input type="date" class="col-span-5 border p-2" value="2026-12-01"></div>
+<div class="grid grid-cols-6 items-center gap-3"><label class="col-span-1 text-right font-bold">Description</label><input id="desc" type="text" class="col-span-5 border p-2" value="Annual checkup"></div>
+<div class="grid grid-cols-6 items-start gap-3" id="feegrp"><label class="col-span-1 text-right font-bold pt-2">Fee</label><div class="col-span-5"><input id="fee" type="number" min="0" step="0.01" class="w-full border p-2" value="0.00"><div id="feeerr" class="help hidden"></div></div></div>
+<div class="grid grid-cols-6 items-center gap-3"><span></span><label class="col-span-5"><input id="paid" type="checkbox" class="mr-2">Paid</label></div>
+<div class="grid grid-cols-6 gap-3"><span></span><div class="col-span-5"><button class="btn" type="submit">Add Visit</button> <span id="ok" class="hidden text-green-700 ml-2">Valid → redirects to owner page with "Your visit has been booked"</span></div></div>
+</form>
+<b class="block mt-8">Previous Visits</b>
+<table class="w-full striped"><tr><th class="p-2">Date</th><th class="p-2">Description</th><th class="p-2 text-right">Fee</th><th class="p-2">Paid</th></tr>
+<tr><td class="p-2">2010-03-04</td><td class="p-2">rabies shot</td><td class="p-2 text-right">45.00</td><td class="p-2">Paid</td></tr>
+<tr><td class="p-2">2008-09-04</td><td class="p-2">spayed</td><td class="p-2 text-right">300.00</td><td class="p-2">Paid</td></tr></table>
+</section>
+</div>
+<script>
+const pets=[{name:'Max',bd:'2012-09-04',type:'cat',visits:[{d:'2011-03-04',desc:'rabies shot',fee:45,paid:false},{d:'2009-06-04',desc:'neutered',fee:250,paid:false}]},{name:'Samantha',bd:'2012-09-04',type:'cat',visits:[{d:'2010-03-04',desc:'rabies shot',fee:45,paid:true},{d:'2008-09-04',desc:'spayed',fee:300,paid:true}]}];
+function render(){let h='';pets.forEach((p,pi)=>{h+=`<tr><td class="p-2 align-top w-64"><div><b>Name</b> ${p.name}</div><div><b>Birth Date</b> ${p.bd}</div><div><b>Type</b> ${p.type}</div></td><td class="p-2 align-top"><table class="w-full text-sm"><tr><th class="p-1">Visit Date</th><th class="p-1">Description</th><th class="p-1 text-right">Fee</th><th class="p-1">Status</th></tr>`;p.visits.forEach((v,vi)=>{h+=`<tr><td class="p-1">${v.d}</td><td class="p-1">${v.desc}</td><td class="p-1 text-right">${v.fee.toFixed(2)}</td><td class="p-1">${v.paid?'<span class="badge-paid">Paid</span>':`<span class="unpaid">Unpaid</span><button class="btn btn-sm" onclick="pay(${pi},${vi})">Mark paid</button>`}</td></tr>`});h+=`<tr><td class="p-1"><a class="underline" href="#">Edit Pet</a></td><td class="p-1"><a class="underline" href="#" onclick="show('form');return false">Add Visit</a></td></tr></table></td></tr>`});document.getElementById('pets').innerHTML=h;const bal=pets.flatMap(p=>p.visits).filter(v=>!v.paid).reduce((s,v)=>s+v.fee,0);const b=document.getElementById('balance');b.textContent='$'+bal.toFixed(2);b.className=bal>0?'text-red-700':'text-gray-500';}
+function pay(pi,vi){pets[pi].visits[vi].paid=true;render();const f=document.getElementById('flash');f.classList.remove('hidden');setTimeout(()=>f.classList.add('hidden'),3000);}
+function show(t){document.querySelectorAll('section').forEach(s=>s.classList.toggle('hidden',s.id!==t));document.querySelectorAll('.tabbtn').forEach(b=>b.classList.toggle('on',b.dataset.t===t));}
+document.querySelectorAll('.tabbtn').forEach(b=>b.onclick=()=>show(b.dataset.t));
+document.getElementById('vf').onsubmit=e=>{e.preventDefault();const raw=document.getElementById('fee').value.trim();let err='';if(raw==='')err='must not be null';else if(isNaN(Number(raw)))err='must be a valid amount';else if(Number(raw)<0)err='must be greater than or equal to 0.00';else if(/\.\d{3,}$/.test(raw))err='numeric value out of bounds (<8 digits>.<2 digits> expected)';const g=document.getElementById('feegrp'),m=document.getElementById('feeerr');g.classList.toggle('has-error',!!err);m.textContent=err;m.classList.toggle('hidden',!err);document.getElementById('ok').classList.toggle('hidden',!!err);};
+render();
+</script>
+</body></html>

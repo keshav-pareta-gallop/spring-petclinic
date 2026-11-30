@@ -209,6 +209,17 @@ hr {
   border-top: 1px dotted $spring-brown;
 }
 
+.badge-paid {
+  background-color: $spring-green;
+  color: #fff;
+  border-radius: 0;
+}
+
+.visit-unpaid {
+  font-size: 12px;
+  margin-right: 6px;
+}
+
 @import "typography.scss";
 @import "header.scss";
 @import "responsive.scss";

@@ -29,10 +29,13 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasItem;
@@ -313,6 +316,53 @@ class OwnerControllerTests {
 			.andExpect(status().is3xxRedirection())
 			.andExpect(redirectedUrl("/owners/" + pathOwnerId + "/edit"))
 			.andExpect(flash().attributeExists("error"));
+	}
+
+	private Owner ownerWithFees(int ownerId, boolean secondPaid) {
+		Owner owner = george();
+		owner.setId(ownerId);
+		Pet max = owner.getPet("Max");
+		max.addVisit(visit(10, "rabies shot", "45.00", true));
+		max.addVisit(visit(11, "neutered", "250.00", secondPaid));
+		given(this.owners.findById(ownerId)).willReturn(Optional.of(owner));
+		return owner;
+	}
+
+	private static Visit visit(int id, String description, String fee, boolean paid) {
+		Visit visit = new Visit();
+		visit.setId(id);
+		visit.setDate(LocalDate.of(2011, 3, 4));
+		visit.setDescription(description);
+		visit.setFee(new BigDecimal(fee));
+		visit.setPaid(paid);
+		return visit;
+	}
+
+	@Test
+	void showOwnerDisplaysVisitFeesStatusAndBalanceDue() throws Exception {
+		ownerWithFees(2, false);
+
+		mockMvc.perform(get("/owners/{ownerId}", 2))
+			.andExpect(status().isOk())
+			.andExpect(model().attribute("owner", hasProperty("balanceDue", is(new BigDecimal("250.00")))))
+			.andExpect(content().string(allOf(containsString("Balance due"),
+					containsString("<b id=\"balance-due\" class=\"text-danger\">250.00</b>"), containsString("45.00"),
+					containsString("<span class=\"badge badge-paid\">Paid</span>"), containsString("Unpaid"),
+					containsString("action=\"/owners/2/pets/1/visits/11/pay\""), containsString("Mark paid"))))
+			// no mark-paid form for the paid visit
+			.andExpect(content().string(not(containsString("/owners/2/pets/1/visits/10/pay"))))
+			.andExpect(view().name("owners/ownerDetails"));
+	}
+
+	@Test
+	void showOwnerDisplaysZeroBalanceMutedWhenEverythingPaid() throws Exception {
+		ownerWithFees(3, true);
+
+		mockMvc.perform(get("/owners/{ownerId}", 3))
+			.andExpect(status().isOk())
+			.andExpect(model().attribute("owner", hasProperty("balanceDue", is(new BigDecimal("0.00")))))
+			.andExpect(content().string(containsString("<b id=\"balance-due\" class=\"text-muted\">0.00</b>")))
+			.andExpect(content().string(not(containsString("Mark paid"))));
 	}
 
 }
