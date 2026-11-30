@@ -9539,4 +9539,13 @@ strong {
     margin-top: 10px;
     margin-bottom: 30px; } }
 
+.badge-paid {
+  background-color: #6db33f;
+  color: #fff;
+  border-radius: 0; }
+
+.visit-unpaid {
+  font-size: 12px;
+  margin-right: 6px; }
+
 /*# sourceMappingURL=../../../../../../target/petclinic.css.map */
