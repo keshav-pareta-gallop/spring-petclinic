@@ -16,9 +16,15 @@
 
 package org.springframework.samples.petclinic.owner;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
@@ -26,6 +32,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledInNativeImage;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.aot.DisabledInAotMode;
@@ -56,9 +64,12 @@ class VisitControllerTests {
 	@MockitoBean
 	private OwnerRepository owners;
 
+	private Owner owner;
+
 	@BeforeEach
 	void init() {
 		Owner owner = new Owner();
+		this.owner = owner;
 		Pet pet = new Pet();
 		owner.addPet(pet);
 		pet.setId(TEST_PET_ID);
@@ -116,6 +127,102 @@ class VisitControllerTests {
 			.andExpect(model().attributeHasFieldErrors("visit", "description"))
 			.andExpect(status().isOk())
 			.andExpect(view().name("pets/createOrUpdateVisitForm"));
+	}
+
+	@Test
+	void processNewVisitFormWithFeeAndPaidRedirects() throws Exception {
+		mockMvc
+			.perform(post("/owners/{ownerId}/pets/{petId}/visits/new", TEST_OWNER_ID, TEST_PET_ID)
+				.param("date", LocalDate.now().plusDays(1).toString())
+				.param("description", "rabies shot")
+				.param("fee", "45.00")
+				.param("paid", "true")
+				.param("_paid", "on"))
+			.andExpect(model().hasNoErrors())
+			.andExpect(status().is3xxRedirection())
+			.andExpect(view().name("redirect:/owners/{ownerId}"));
+		verify(this.owners).save(this.owner);
+		Visit saved = this.owner.getPet(TEST_PET_ID).getVisits().iterator().next();
+		assertThat(saved.isPaid()).isTrue();
+		assertThat(saved.getFee()).isEqualByComparingTo("45.00");
+		assertThat(this.owner.getBalanceDue()).isEqualByComparingTo("0.00");
+	}
+
+	@Test
+	void processNewVisitFormWithFeeAndPaidOmittedRedirects() throws Exception {
+		mockMvc
+			.perform(post("/owners/{ownerId}/pets/{petId}/visits/new", TEST_OWNER_ID, TEST_PET_ID)
+				.param("date", LocalDate.now().plusDays(1).toString())
+				.param("description", "check-up")
+				.param("fee", "12.50")
+				.param("_paid", "on"))
+			.andExpect(model().hasNoErrors())
+			.andExpect(status().is3xxRedirection())
+			.andExpect(view().name("redirect:/owners/{ownerId}"));
+		verify(this.owners).save(this.owner);
+		Visit saved = this.owner.getPet(TEST_PET_ID).getVisits().iterator().next();
+		assertThat(saved.isPaid()).isFalse();
+		assertThat(saved.getFee()).isEqualByComparingTo("12.50");
+		assertThat(this.owner.getBalanceDue()).isEqualByComparingTo("12.50");
+	}
+
+	@Test
+	void processNewVisitFormWithoutFeeOrPaidParamsUsesDefaults() throws Exception {
+		mockMvc
+			.perform(post("/owners/{ownerId}/pets/{petId}/visits/new", TEST_OWNER_ID, TEST_PET_ID)
+				.param("date", LocalDate.now().plusDays(1).toString())
+				.param("description", "free check-up"))
+			.andExpect(model().hasNoErrors())
+			.andExpect(status().is3xxRedirection())
+			.andExpect(view().name("redirect:/owners/{ownerId}"));
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "-1", "abc", "12.345", "" })
+	void processNewVisitFormRejectsInvalidFee(String fee) throws Exception {
+		mockMvc
+			.perform(post("/owners/{ownerId}/pets/{petId}/visits/new", TEST_OWNER_ID, TEST_PET_ID)
+				.param("date", LocalDate.now().plusDays(1).toString())
+				.param("description", "rabies shot")
+				.param("fee", fee))
+			.andExpect(status().isOk())
+			.andExpect(model().attributeHasFieldErrors("visit", "fee"))
+			.andExpect(view().name("pets/createOrUpdateVisitForm"));
+		verify(this.owners, never()).save(any(Owner.class));
+	}
+
+	@Test
+	void processNewVisitFormRejectsNonNumericFeeWithTypeMismatch() throws Exception {
+		mockMvc
+			.perform(post("/owners/{ownerId}/pets/{petId}/visits/new", TEST_OWNER_ID, TEST_PET_ID)
+				.param("date", LocalDate.now().plusDays(1).toString())
+				.param("description", "rabies shot")
+				.param("fee", "abc"))
+			.andExpect(status().isOk())
+			.andExpect(model().attributeHasFieldErrorCode("visit", "fee", "typeMismatch"))
+			.andExpect(content().string(containsString("Fee must be a valid amount")))
+			.andExpect(view().name("pets/createOrUpdateVisitForm"));
+	}
+
+	@Test
+	void processNewVisitFormRejectsNegativeFeeWithDecimalMin() throws Exception {
+		mockMvc
+			.perform(post("/owners/{ownerId}/pets/{petId}/visits/new", TEST_OWNER_ID, TEST_PET_ID)
+				.param("date", LocalDate.now().plusDays(1).toString())
+				.param("description", "rabies shot")
+				.param("fee", "-1"))
+			.andExpect(model().attributeHasFieldErrorCode("visit", "fee", "DecimalMin"))
+			.andExpect(content().string(containsString("help-inline")));
+	}
+
+	@Test
+	void processNewVisitFormRejectsFeeWithTooManyDecimalsWithDigits() throws Exception {
+		mockMvc
+			.perform(post("/owners/{ownerId}/pets/{petId}/visits/new", TEST_OWNER_ID, TEST_PET_ID)
+				.param("date", LocalDate.now().plusDays(1).toString())
+				.param("description", "rabies shot")
+				.param("fee", "12.345"))
+			.andExpect(model().attributeHasFieldErrorCode("visit", "fee", "Digits"));
 	}
 
 }

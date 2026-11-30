@@ -52,6 +52,20 @@ public class PetClinicIntegrationTests {
 	}
 
 	@Test
+	void ownerDetailsShowsSeededBalanceDue() {
+		RestClient restClient = RestClient.builder().baseUrl("http://localhost:" + port).build();
+		ResponseEntity<String> result = restClient.get().uri("/owners/6").retrieve().toEntity(String.class);
+		assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK);
+		assertThat(result.getBody()).contains("id=\"balance-due\"")
+			.contains("225.00")
+			.contains("180.00")
+			.contains("200.00")
+			.contains("action=\"/owners/6/visits/2/paid\"")
+			.contains("action=\"/owners/6/visits/3/paid\"")
+			.doesNotContain("action=\"/owners/6/visits/1/paid\"");
+	}
+
+	@Test
 	void ownerList() {
 		RestClient restClient = RestClient.builder().baseUrl("http://localhost:" + port).build();
 		ResponseEntity<String> result = restClient.get().uri("/owners?lastName=").retrieve().toEntity(String.class);

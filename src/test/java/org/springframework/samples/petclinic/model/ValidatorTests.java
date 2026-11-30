@@ -18,11 +18,13 @@ package org.springframework.samples.petclinic.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.math.BigDecimal;
 import java.util.Locale;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.samples.petclinic.owner.Visit;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
 import jakarta.validation.ConstraintViolation;
@@ -75,6 +77,51 @@ class ValidatorTests {
 		ConstraintViolation<Person> violation = getOnlyViolation(constraintViolations);
 		assertThat(violation.getPropertyPath()).hasToString("lastName");
 		assertThat(violation.getMessage()).isEqualTo("must not be blank");
+	}
+
+	private Set<ConstraintViolation<Visit>> validateVisitWithFee(BigDecimal fee) {
+		LocaleContextHolder.setLocale(Locale.ENGLISH);
+		Visit visit = new Visit();
+		visit.setDescription("rabies shot");
+		visit.setFee(fee);
+		return createValidator().validate(visit);
+	}
+
+	@Test
+	void shouldNotValidateWhenVisitFeeIsNegative() {
+		ConstraintViolation<Visit> violation = getOnlyViolation(validateVisitWithFee(new BigDecimal("-1.00")));
+		assertThat(violation.getPropertyPath()).hasToString("fee");
+		assertThat(violation.getMessage()).isEqualTo("must be greater than or equal to 0.00");
+	}
+
+	@Test
+	void shouldNotValidateWhenVisitFeeHasMoreThanTwoDecimals() {
+		ConstraintViolation<Visit> violation = getOnlyViolation(validateVisitWithFee(new BigDecimal("12.345")));
+		assertThat(violation.getPropertyPath()).hasToString("fee");
+		assertThat(violation.getMessage()).startsWith("numeric value out of bounds");
+	}
+
+	@Test
+	void shouldNotValidateWhenVisitFeeHasTooManyIntegerDigits() {
+		ConstraintViolation<Visit> violation = getOnlyViolation(validateVisitWithFee(new BigDecimal("123456789.00")));
+		assertThat(violation.getPropertyPath()).hasToString("fee");
+	}
+
+	@Test
+	void shouldNotValidateWhenVisitFeeIsNull() {
+		ConstraintViolation<Visit> violation = getOnlyViolation(validateVisitWithFee(null));
+		assertThat(violation.getPropertyPath()).hasToString("fee");
+		assertThat(violation.getMessage()).isEqualTo("must not be null");
+	}
+
+	@Test
+	void shouldValidateWhenVisitFeeIsZero() {
+		assertThat(validateVisitWithFee(new BigDecimal("0.00"))).isEmpty();
+	}
+
+	@Test
+	void shouldValidateWhenVisitFeeIsPositiveWithTwoDecimals() {
+		assertThat(validateVisitWithFee(new BigDecimal("45.50"))).isEmpty();
 	}
 
 }
