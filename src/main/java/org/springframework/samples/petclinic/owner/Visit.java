@@ -15,6 +15,7 @@
  */
 package org.springframework.samples.petclinic.owner;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 import org.springframework.format.annotation.DateTimeFormat;
@@ -23,7 +24,10 @@ import org.springframework.samples.petclinic.model.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
@@ -44,11 +48,20 @@ public class Visit extends BaseEntity {
 	@Size(max = 255)
 	private String description;
 
+	@NotNull
+	@DecimalMin("0.00")
+	@Digits(integer = 8, fraction = 2)
+	@Column(precision = 10, scale = 2)
+	private BigDecimal fee;
+
+	private boolean paid;
+
 	/**
-	 * Creates a new instance of Visit for tomorrow
+	 * Creates a new instance of Visit for tomorrow, with no fee and not paid
 	 */
 	public Visit() {
 		this.date = LocalDate.now().plusDays(1);
+		this.fee = BigDecimal.ZERO.setScale(2);
 	}
 
 	public LocalDate getDate() {
@@ -65,6 +78,22 @@ public class Visit extends BaseEntity {
 
 	public void setDescription(String description) {
 		this.description = description;
+	}
+
+	public BigDecimal getFee() {
+		return this.fee;
+	}
+
+	public void setFee(BigDecimal fee) {
+		this.fee = fee;
+	}
+
+	public boolean isPaid() {
+		return this.paid;
+	}
+
+	public void setPaid(boolean paid) {
+		this.paid = paid;
 	}
 
 }
