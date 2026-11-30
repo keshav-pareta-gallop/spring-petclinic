@@ -15,6 +15,8 @@
  */
 package org.springframework.samples.petclinic.owner;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -136,6 +138,40 @@ public class Owner extends Person {
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * Return the Visit with the given id from any of this Owner's pets, or null if none
+	 * found for this Owner.
+	 * @param visitId to test
+	 * @return the Visit with the given id, or null if no such Visit exists for this Owner
+	 */
+	public Visit getVisit(Integer visitId) {
+		for (Pet pet : getPets()) {
+			for (Visit visit : pet.getVisits()) {
+				if (!visit.isNew() && Objects.equals(visit.getId(), visitId)) {
+					return visit;
+				}
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Return the sum of the fees of all unpaid visits of this Owner's pets. Never null;
+	 * 0.00 when nothing is due.
+	 * @return the balance due, with a scale of 2
+	 */
+	public BigDecimal getBalanceDue() {
+		BigDecimal total = BigDecimal.ZERO;
+		for (Pet pet : getPets()) {
+			for (Visit visit : pet.getVisits()) {
+				if (!visit.isPaid() && visit.getFee() != null) {
+					total = total.add(visit.getFee());
+				}
+			}
+		}
+		return total.setScale(2, RoundingMode.HALF_UP);
 	}
 
 	/**
