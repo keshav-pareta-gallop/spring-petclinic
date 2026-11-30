@@ -31,6 +31,11 @@
       <th th:text="#{telephone}">Telephone</th>
       <td th:text="*{telephone}"></td>
     </tr>
+    <tr>
+      <th th:text="#{balanceDue}">Balance due</th>
+      <td><b id="balance-due" th:class="${owner.balanceDue.signum() > 0 ? 'balance-due text-danger' : 'balance-zero'}"
+          th:text="${#numbers.formatDecimal(owner.balanceDue, 1, 'COMMA', 2, 'POINT')}"></b></td>
+    </tr>
   </table>
 
   <a th:href="@{__${owner.id}__/edit}" class="btn btn-primary" th:text="#{editOwner}">Edit
@@ -62,15 +67,29 @@
             <tr>
               <th th:text="#{visitDate}">Visit Date</th>
               <th th:text="#{description}">Description</th>
+              <th class="text-end" th:text="#{fee}">Fee</th>
+              <th th:text="#{status}">Status</th>
             </tr>
           </thead>
           <tr th:each="visit : ${pet.visits}">
             <td th:text="${#temporals.format(visit.date, 'yyyy-MM-dd')}"></td>
             <td th:text="${visit?.description}"></td>
+            <td class="text-end"
+              th:text="${visit.fee != null ? #numbers.formatDecimal(visit.fee, 1, 'COMMA', 2, 'POINT') : ''}"></td>
+            <td>
+              <span th:if="${visit.paid}" class="badge badge-paid" th:text="#{paid}">Paid</span>
+              <th:block th:unless="${visit.paid}">
+                <span class="badge badge-unpaid me-2" th:text="#{unpaid}">Unpaid</span>
+                <form method="post" class="d-inline"
+                  th:action="@{/owners/{o}/visits/{v}/paid(o=${owner.id},v=${visit.id})}">
+                  <button type="submit" class="btn btn-sm btn-outline-primary py-0" th:text="#{markPaid}">Mark paid</button>
+                </form>
+              </th:block>
+            </td>
           </tr>
           <tr>
             <td><a th:href="@{__${owner.id}__/pets/__${pet.id}__/edit}" th:text="#{editPet}">Edit Pet</a></td>
-            <td><a th:href="@{__${owner.id}__/pets/__${pet.id}__/visits/new}" th:text="#{addVisit}">Add Visit</a></td>
+            <td colspan="3"><a th:href="@{__${owner.id}__/pets/__${pet.id}__/visits/new}" th:text="#{addVisit}">Add Visit</a></td>
           </tr>
         </table>
       </td>

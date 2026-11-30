@@ -31,6 +31,16 @@
     <div class="form-group has-feedback">
       <input th:replace="~{fragments/inputField :: input ('Date', 'date', 'date')}" />
       <input th:replace="~{fragments/inputField :: input ('Description', 'description', 'text')}" />
+      <input th:replace="~{fragments/inputField :: input (#{fee}, 'fee', 'number')}" />
+    </div>
+
+    <div class="form-group">
+      <div class="col-sm-offset-2 offset-sm-2 col-sm-10">
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" th:field="*{paid}" />
+          <label class="form-check-label" th:for="${#ids.prev('paid')}" th:text="#{paid}">Paid</label>
+        </div>
+      </div>
     </div>
 
     <div class="form-group">
@@ -47,10 +57,18 @@
     <tr>
       <th th:text="#{date}">Date</th>
       <th th:text="#{description}">Description</th>
+      <th class="text-end" th:text="#{fee}">Fee</th>
+      <th th:text="#{status}">Status</th>
     </tr>
     <tr th:if="${!visit['new']}" th:each="visit : ${pet.visits}">
       <td th:text="${#temporals.format(visit.date, 'yyyy-MM-dd')}"></td>
       <td th:text=" ${visit.description}"></td>
+      <td class="text-end"
+        th:text="${visit.fee != null ? #numbers.formatDecimal(visit.fee, 1, 'COMMA', 2, 'POINT') : ''}"></td>
+      <td>
+        <span th:if="${visit.paid}" class="badge badge-paid" th:text="#{paid}">Paid</span>
+        <span th:unless="${visit.paid}" class="badge badge-unpaid" th:text="#{unpaid}">Unpaid</span>
+      </td>
     </tr>
   </table>
 

@@ -19,6 +19,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+import org.springframework.context.MessageSource;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -52,8 +54,11 @@ class OwnerController {
 
 	private final OwnerRepository owners;
 
-	public OwnerController(OwnerRepository owners) {
+	private final MessageSource messageSource;
+
+	public OwnerController(OwnerRepository owners, MessageSource messageSource) {
 		this.owners = owners;
+		this.messageSource = messageSource;
 	}
 
 	@InitBinder
@@ -183,6 +188,29 @@ class OwnerController {
 				"Owner not found with id: " + ownerId + ". Please ensure the ID is correct "));
 		mav.addObject(owner);
 		return mav;
+	}
+
+	/**
+	 * Marks one of the owner's visits as paid. Idempotent: an already-paid visit stays
+	 * paid. The visit is looked up through the owner, so a visit belonging to another
+	 * owner is rejected like an unknown one.
+	 * @param owner the owner loaded by {@link #findOwner(Integer)}
+	 * @param visitId the ID of the visit to mark paid
+	 * @return a redirect to the owner details page
+	 */
+	@PostMapping("/owners/{ownerId}/visits/{visitId}/paid")
+	public String processMarkVisitPaid(@ModelAttribute(name = "owner", binding = false) Owner owner,
+			@PathVariable("visitId") int visitId, RedirectAttributes redirectAttributes) {
+		Visit visit = owner.getVisit(visitId);
+		if (visit == null) {
+			throw new IllegalArgumentException(
+					"Visit not found with id: " + visitId + " for owner with id: " + owner.getId() + ".");
+		}
+		visit.markPaid();
+		this.owners.save(owner);
+		redirectAttributes.addFlashAttribute("message", this.messageSource.getMessage("visitMarkedPaid", null,
+				"Visit marked as paid", LocaleContextHolder.getLocale()));
+		return "redirect:/owners/{ownerId}";
 	}
 
 }
