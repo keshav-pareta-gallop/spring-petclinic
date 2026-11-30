@@ -12,6 +12,7 @@
           <div th:switch="${type}">
             <input th:case="'text'" class="form-control" type="text" th:field="*{__${name}__}" />
             <input th:case="'date'" class="form-control" type="date" th:field="*{__${name}__}" th:min="${minVisitDate}" />
+            <input th:case="'number'" class="form-control" type="number" step="0.01" min="0" th:field="*{__${name}__}" />
           </div>
           <span th:if="${valid}" class="fa fa-ok form-control-feedback" aria-hidden="true"></span>
           <th:block th:if="${!valid}">

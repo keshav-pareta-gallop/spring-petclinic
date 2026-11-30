@@ -52,5 +52,7 @@ CREATE TABLE IF NOT EXISTS visits (
   pet_id INT(4) UNSIGNED,
   visit_date DATE,
   description VARCHAR(255),
+  fee DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  paid BOOLEAN NOT NULL DEFAULT FALSE,
   FOREIGN KEY (pet_id) REFERENCES pets(id)
 ) engine=InnoDB;

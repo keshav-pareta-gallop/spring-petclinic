@@ -209,6 +209,24 @@ hr {
   border-top: 1px dotted $spring-brown;
 }
 
+.badge-paid {
+  background-color: #e6f4dc;
+  color: #3f7a1d;
+}
+
+.badge-unpaid {
+  background-color: #fff3cd;
+  color: #8a6100;
+}
+
+.balance-due {
+  color: #b02a37;
+}
+
+.balance-zero {
+  color: #3f7a1d;
+}
+
 @import "typography.scss";
 @import "header.scss";
 @import "responsive.scss";

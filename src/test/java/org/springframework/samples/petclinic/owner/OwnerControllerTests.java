@@ -29,10 +29,15 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.comparesEqualTo;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasItem;
@@ -44,6 +49,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -313,6 +319,133 @@ class OwnerControllerTests {
 			.andExpect(status().is3xxRedirection())
 			.andExpect(redirectedUrl("/owners/" + pathOwnerId + "/edit"))
 			.andExpect(flash().attributeExists("error"));
+	}
+
+	private static final int BILLED_OWNER_ID = 6;
+
+	private static final int PAID_VISIT_ID = 1;
+
+	private static final int UNPAID_VISIT_ID = 2;
+
+	private Owner billedOwner() {
+		Owner jean = new Owner();
+		jean.setId(BILLED_OWNER_ID);
+		jean.setFirstName("Jean");
+		jean.setLastName("Coleman");
+		jean.setAddress("105 N. Lake St.");
+		jean.setCity("Monona");
+		jean.setTelephone("6085552654");
+		Pet max = new Pet();
+		PetType cat = new PetType();
+		cat.setName("cat");
+		max.setType(cat);
+		max.setName("Max");
+		max.setBirthDate(LocalDate.now().minusYears(2));
+		jean.addPet(max);
+		max.setId(8);
+		Visit paid = new Visit();
+		paid.setId(PAID_VISIT_ID);
+		paid.setDate(LocalDate.now().minusDays(10));
+		paid.setDescription("rabies shot");
+		paid.setFee(new BigDecimal("45.00"));
+		paid.setPaid(true);
+		Visit unpaid = new Visit();
+		unpaid.setId(UNPAID_VISIT_ID);
+		unpaid.setDate(LocalDate.now().minusDays(5));
+		unpaid.setDescription("neutered");
+		unpaid.setFee(new BigDecimal("1180.00"));
+		unpaid.setPaid(false);
+		max.addVisit(paid);
+		max.addVisit(unpaid);
+		return jean;
+	}
+
+	@Test
+	void showOwnerDisplaysFeesStatusAndBalanceDue() throws Exception {
+		given(this.owners.findById(BILLED_OWNER_ID)).willReturn(Optional.of(billedOwner()));
+
+		mockMvc.perform(get("/owners/{ownerId}", BILLED_OWNER_ID))
+			.andExpect(status().isOk())
+			.andExpect(view().name("owners/ownerDetails"))
+			.andExpect(
+					model().attribute("owner", hasProperty("balanceDue", comparesEqualTo(new BigDecimal("1180.00")))))
+			.andExpect(content().string(containsString("id=\"balance-due\"")))
+			.andExpect(content().string(containsString("1,180.00")))
+			.andExpect(content().string(containsString("45.00")))
+			.andExpect(content().string(containsString("badge-paid")))
+			.andExpect(content().string(containsString("badge-unpaid")))
+			.andExpect(content().string(containsString("action=\"/owners/6/visits/2/paid\"")))
+			.andExpect(content().string(not(containsString("action=\"/owners/6/visits/1/paid\""))));
+	}
+
+	@Test
+	void showOwnerDisplaysZeroBalanceWhenNothingIsDue() throws Exception {
+		Owner owner = billedOwner();
+		owner.getVisit(UNPAID_VISIT_ID).markPaid();
+		given(this.owners.findById(BILLED_OWNER_ID)).willReturn(Optional.of(owner));
+
+		mockMvc.perform(get("/owners/{ownerId}", BILLED_OWNER_ID))
+			.andExpect(status().isOk())
+			.andExpect(content().string(containsString("balance-zero")))
+			.andExpect(content().string(containsString("0.00")))
+			.andExpect(content().string(not(containsString("/visits/2/paid"))));
+	}
+
+	@Test
+	void processMarkVisitPaidMarksVisitSavesAndRedirects() throws Exception {
+		Owner owner = billedOwner();
+		given(this.owners.findById(BILLED_OWNER_ID)).willReturn(Optional.of(owner));
+
+		mockMvc.perform(post("/owners/{ownerId}/visits/{visitId}/paid", BILLED_OWNER_ID, UNPAID_VISIT_ID))
+			.andExpect(status().is3xxRedirection())
+			.andExpect(redirectedUrl("/owners/" + BILLED_OWNER_ID))
+			.andExpect(flash().attribute("message", "Visit marked as paid"));
+
+		assertThat(owner.getVisit(UNPAID_VISIT_ID).isPaid()).isTrue();
+		assertThat(owner.getBalanceDue()).isEqualByComparingTo("0.00");
+		verify(this.owners).save(owner);
+	}
+
+	@Test
+	void processMarkVisitPaidIsIdempotentForAlreadyPaidVisit() throws Exception {
+		Owner owner = billedOwner();
+		given(this.owners.findById(BILLED_OWNER_ID)).willReturn(Optional.of(owner));
+
+		mockMvc.perform(post("/owners/{ownerId}/visits/{visitId}/paid", BILLED_OWNER_ID, PAID_VISIT_ID))
+			.andExpect(status().is3xxRedirection())
+			.andExpect(redirectedUrl("/owners/" + BILLED_OWNER_ID))
+			.andExpect(flash().attributeExists("message"));
+
+		assertThat(owner.getVisit(PAID_VISIT_ID).isPaid()).isTrue();
+		assertThat(owner.getBalanceDue()).isEqualByComparingTo("1180.00");
+	}
+
+	@Test
+	void processMarkVisitPaidRejectsUnknownVisit() {
+		Owner owner = billedOwner();
+		given(this.owners.findById(BILLED_OWNER_ID)).willReturn(Optional.of(owner));
+
+		assertThatThrownBy(() -> mockMvc.perform(post("/owners/{ownerId}/visits/{visitId}/paid", BILLED_OWNER_ID, 999)))
+			.hasRootCauseInstanceOf(IllegalArgumentException.class)
+			.hasRootCauseMessage("Visit not found with id: 999 for owner with id: 6.");
+
+		assertThat(owner.getBalanceDue()).isEqualByComparingTo("1180.00");
+		verify(this.owners, never()).save(any(Owner.class));
+	}
+
+	@Test
+	void processMarkVisitPaidRejectsVisitOfAnotherOwner() {
+		Owner other = billedOwner();
+		given(this.owners.findById(BILLED_OWNER_ID)).willReturn(Optional.of(other));
+
+		// George (TEST_OWNER_ID) has no visit with id UNPAID_VISIT_ID; it belongs to
+		// owner 6
+		assertThatThrownBy(
+				() -> mockMvc.perform(post("/owners/{ownerId}/visits/{visitId}/paid", TEST_OWNER_ID, UNPAID_VISIT_ID)))
+			.hasRootCauseInstanceOf(IllegalArgumentException.class);
+
+		assertThat(other.getVisit(UNPAID_VISIT_ID).isPaid()).isFalse();
+		verify(this.owners, never()).save(any(Owner.class));
 	}
 
 }
